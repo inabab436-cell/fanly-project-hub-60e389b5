@@ -9,9 +9,9 @@
  {
   "capability": "schema",
   "source": "db/fanly_chat.sql: chats, chat_members, messages, blocks, reports, match_queue in the owner's separate Supabase project",
-  "outcome": "preserve (stays in the owner's Supabase project)",
+  "outcome": "replace: db/fanly_chat.sql now exposes fanly_* functions to service_role only",
   "status": "pending",
-  "next_action": "tables and functions exist; role authenticated lacks USAGE on schema public (42501), so every chat call fails; user runs the three GRANT statements given in chat"
+  "next_action": "user runs fanly_chat_v3.sql in the Supabase SQL Editor; passes db/fanly_chat.test.sql on a throwaway Postgres"
  },
  {
   "capability": "records",
@@ -30,9 +30,9 @@
  {
   "capability": "authorization",
   "source": "src/lib/fanly-access*.ts and database access rules in db/fanly_chat.sql",
-  "outcome": "preserve code",
+  "outcome": "server-side: fanlyAuth verifies the session, SQL takes the verified id",
   "status": "verified",
-  "next_action": "none (covered by tests)"
+  "next_action": "none (unit tests + SQL test)"
  },
  {
   "capability": "uploaded file bytes",
@@ -46,7 +46,7 @@
   "source": "Supabase via FANLY_APP_SB_URL / FANLY_APP_SB_ANON / FANLY_APP_SB_SERVICE",
   "outcome": "preserve",
   "status": "pending",
-  "next_action": "blocked on the schema grant above"
+  "next_action": "server reaches Supabase with the verified fan; functions missing until the SQL is run"
  },
  {
   "capability": "public endpoints, callbacks, webhooks",
@@ -81,6 +81,6 @@
   "source": "tests + browser",
   "outcome": "migrate",
   "status": "pending",
-  "next_action": "guest sign-in works from the app; find_match/my_chats return 403 until the grant is run; two-fan chat, realtime, report and block test script written but stops at matching"
+  "next_action": "19 tests pass; browser only calls Supabase auth; server calls fail with PGRST202 until the SQL is run; then run the two-fan test (match, live messages via private broadcast, history, report, block) and email save/sign-in"
  }
 ]

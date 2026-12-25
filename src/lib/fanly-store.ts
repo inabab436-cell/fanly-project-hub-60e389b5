@@ -1,5 +1,7 @@
-// The app's single data layer. Chats, messages, matching, block and report live in the
-// database behind per-user access rules; only the artist choice stays on the device.
+// The app's single data layer. Chats, messages, matching, block and report go through the
+// app's server (fanly-chat.functions.ts), never from the browser to the database. The
+// browser only signs in and listens to its own private live inbox. The artist choice
+// stays on the device.
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -8,6 +10,16 @@ import {
   toggleExtra as applyExtra,
   type Selection,
 } from "./selection";
+import {
+  blockPeerFn,
+  cancelMatchFn,
+  chatMessagesFn,
+  findMatchFn,
+  myChatsFn,
+  reportPeerFn,
+  sendMessageFn,
+} from "./fanly-chat.functions";
+import { messageRowSchema, type ChatRow, type MessageRow } from "./fanly-rows";
 import { forgetSession, getSupabase, keepSession } from "./supabase-browser";
 
 export type Message = { id: string; from: "me" | "them"; text: string; at: number };
@@ -132,8 +144,8 @@ function applySession(session: Session | null) {
   if (!changed) return;
   void stopInbox().then(() => {
     if (!userId) return;
-    void loadChats();
-    void startInbox();
+    void loadChats().catch(() => undefined);
+    void startInbox().catch(() => undefined);
   });
 }
 
@@ -167,27 +179,6 @@ export function toggleExtraArtist(id: string) {
 
 // ------------------------------------------------------------ chats
 
-const chatRowSchema = z.object({
-  chat_id: z.string(),
-  artist_id: z.string(),
-  created_at: z.string(),
-  peer_alias: z.union([z.number(), z.string()]),
-  last_body: z.string().nullable(),
-  last_mine: z.boolean().nullable(),
-  last_at: z.string().nullable(),
-  blocked: z.boolean(),
-  reported: z.boolean(),
-});
-
-const messageRowSchema = z.object({
-  id: z.string(),
-  chat_id: z.string(),
-  sender_id: z.string(),
-  body: z.string(),
-  created_at: z.string(),
-});
-type MessageRow = z.infer<typeof messageRowSchema>;
-
 function toMessage(row: MessageRow): Message {
   return {
     id: row.id,
@@ -200,13 +191,13 @@ function toMessage(row: MessageRow): Message {
 export async function loadChats(): Promise<void> {
   const userId = state.userId;
   if (!userId) return;
-  const sb = await getSupabase();
-  const { data, error } = await sb.rpc("my_chats");
-  if (error) throw new Error("load_failed");
+  let rows: ChatRow[];
+  try {
+    rows = await myChatsFn();
+  } catch {
+    throw new Error("load_failed");
+  }
   if (state.userId !== userId) return;
-  const parsed = z.array(chatRowSchema).safeParse(data ?? []);
-  if (!parsed.success) throw new Error("load_failed");
-  const rows = parsed.data;
   const previous = new Map(state.chats.map((c) => [c.id, c]));
   set({
     chatsLoaded: true,
@@ -258,14 +249,19 @@ function addMessage(row: MessageRow) {
   set({ chats: sorted });
 }
 
-/** One live subscription for every chat this fan belongs to; the database filters it. */
+/**
+ * One live subscription: this fan's private inbox. Only they may listen to it, and the
+ * database pushes every new message of their chats into it.
+ */
 async function startInbox() {
   const sb = await getSupabase();
   if (inbox || !state.userId) return;
+  await sb.realtime.setAuth();
+  if (inbox || !state.userId) return;
   inbox = sb
-    .channel(`fanly-inbox-${state.userId}`)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
-      const row = messageRowSchema.safeParse(payload.new);
+    .channel(`fanly:${state.userId}`, { config: { private: true } })
+    .on("broadcast", { event: "message" }, (message) => {
+      const row = messageRowSchema.safeParse(message["payload"]);
       if (row.success) addMessage(row.data);
     })
     .subscribe();
@@ -284,41 +280,42 @@ export async function openChat(chatId: string): Promise<void> {
   if (!state.userId) return;
   if (!state.chats.some((c) => c.id === chatId)) await loadChats();
   if (!state.chats.some((c) => c.id === chatId)) return;
-  const sb = await getSupabase();
-  const { data, error } = await sb
-    .from("messages")
-    .select("id, chat_id, sender_id, body, created_at")
-    .eq("chat_id", chatId)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  if (error) throw new Error("load_failed");
-  const parsed = z.array(messageRowSchema).safeParse(data ?? []);
-  if (!parsed.success) throw new Error("load_failed");
-  const rows = parsed.data.toReversed();
+  let rows: MessageRow[];
+  try {
+    rows = await chatMessagesFn({ data: { chatId } });
+  } catch {
+    throw new Error("load_failed");
+  }
   updateChat(chatId, (c) => ({ ...c, loaded: true, messages: rows.map(toMessage) }));
 }
 
 export async function sendMessage(chatId: string, text: string): Promise<void> {
   const body = text.trim();
   if (!body) return;
-  const sb = await getSupabase();
-  const { data, error } = await sb.rpc("send_message", { p_chat_id: chatId, p_body: body });
-  const row = messageRowSchema.safeParse(data);
-  if (error || !row.success) throw new Error("send_failed");
-  addMessage(row.data);
+  let row: MessageRow;
+  try {
+    row = await sendMessageFn({ data: { chatId, body } });
+  } catch {
+    throw new Error("send_failed");
+  }
+  addMessage(row);
 }
 
 export async function reportChat(id: string): Promise<void> {
-  const sb = await getSupabase();
-  const { error } = await sb.rpc("report_peer", { p_chat_id: id });
-  if (error) throw new Error("report_failed");
+  try {
+    await reportPeerFn({ data: { chatId: id } });
+  } catch {
+    throw new Error("report_failed");
+  }
   updateChat(id, (c) => ({ ...c, reported: true }));
 }
 
 export async function blockChat(id: string): Promise<void> {
-  const sb = await getSupabase();
-  const { error } = await sb.rpc("block_peer", { p_chat_id: id });
-  if (error) throw new Error("block_failed");
+  try {
+    await blockPeerFn({ data: { chatId: id } });
+  } catch {
+    throw new Error("block_failed");
+  }
   updateChat(id, (c) => ({ ...c, blocked: true }));
 }
 
@@ -336,18 +333,19 @@ async function ensureSession(): Promise<void> {
 /** Ask once for a partner; returns the chat id when paired, null while still waiting. */
 export async function findMatch(artistIds: string[]): Promise<string | null> {
   await ensureSession();
-  const sb = await getSupabase();
-  const { data, error } = await sb.rpc("find_match", { p_artist_ids: artistIds });
-  if (error) throw new Error("match_failed");
-  const chatId = typeof data === "string" ? data : null;
+  let chatId: string | null;
+  try {
+    chatId = await findMatchFn({ data: { artistIds } });
+  } catch {
+    throw new Error("match_failed");
+  }
   if (chatId) await loadChats();
   return chatId;
 }
 
 export async function cancelMatch(): Promise<void> {
   if (!state.userId) return;
-  const sb = await getSupabase();
-  await sb.rpc("cancel_match");
+  await cancelMatchFn().catch(() => undefined);
 }
 
 // ------------------------------------------------------------ account

@@ -7,7 +7,10 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-00000000000b'),
   ('00000000-0000-0000-0000-00000000000c');
 create temp table t (k text primary key, v text);
-grant all on t to authenticated, anon;
+grant all on t to authenticated, anon, service_role;
+\set a '''00000000-0000-0000-0000-00000000000a'''
+\set b '''00000000-0000-0000-0000-00000000000b'''
+\set c '''00000000-0000-0000-0000-00000000000c'''
 
 create function pg_temp.expect_fail(p_sql text, p_like text) returns void language plpgsql as $$
 begin
@@ -25,59 +28,59 @@ begin
   raise notice 'ok: %', p_what;
 end $$;
 
-set local role authenticated;
+-- The app's server (service_role) acts for a fan it has verified.
+set local role service_role;
 
 -- A waits, B is paired with A, A learns of the same chat.
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000a';
-select pg_temp.check(public.find_match(array['elissa','nancy']) is null, 'first fan waits');
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000b';
-insert into t select 'chat', public.find_match(array['nancy'])::text;
+select pg_temp.check(public.fanly_find_match(:a, array['elissa','nancy']) is null, 'first fan waits');
+insert into t select 'chat', public.fanly_find_match(:b, array['nancy'])::text;
 select pg_temp.check((select v from t where k = 'chat') is not null, 'second fan is matched');
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000a';
-select pg_temp.check(public.find_match(array['elissa','nancy'])::text = (select v from t where k = 'chat'), 'first fan gets the same chat');
-select pg_temp.check((select artist_id from public.my_chats()) = 'nancy', 'chat is about the shared artist');
+select pg_temp.check(public.fanly_find_match(:a, array['elissa','nancy'])::text = (select v from t where k = 'chat'), 'first fan gets the same chat');
+select pg_temp.check((select artist_id from public.fanly_my_chats(:a)) = 'nancy', 'chat is about the shared artist');
 
--- A sends; B reads it; the sender is A whatever the app says.
-select pg_temp.check((public.send_message((select v from t where k='chat')::uuid, '  hi  ')).body = 'hi', 'message is trimmed and stored');
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000b';
-select pg_temp.check((select count(*) from public.messages) = 1, 'other member reads the message');
-select pg_temp.check((select sender_id from public.messages) = '00000000-0000-0000-0000-00000000000a', 'sender is the signed-in fan');
-select pg_temp.check((select not last_mine from public.my_chats()), 'inbox shows it as received');
-select pg_temp.expect_fail($q$insert into public.messages (chat_id, sender_id, body) select chat_id, '00000000-0000-0000-0000-00000000000a', 'fake' from public.messages limit 1$q$, '%permission denied%');
-select pg_temp.expect_fail($q$update public.messages set body = 'edited'$q$, '%permission denied%');
-select pg_temp.expect_fail($q$select * from public.chat_members$q$, '%permission denied%');
-select pg_temp.expect_fail($q$select public.send_message((select v from t where k='chat')::uuid, '   ')$q$, 'invalid_body');
+-- A sends; B reads it; both inboxes get the live push.
+select pg_temp.check((public.fanly_send_message(:a, (select v from t where k='chat')::uuid, '  hi  ')).body = 'hi', 'message is trimmed and stored');
+select pg_temp.check((select count(*) from public.fanly_chat_messages(:b, (select v from t where k='chat')::uuid)) = 1, 'other member reads the message');
+select pg_temp.check((select sender_id from public.fanly_chat_messages(:b, (select v from t where k='chat')::uuid)) = :a, 'sender is the verified fan');
+select pg_temp.check((select not last_mine from public.fanly_my_chats(:b)), 'inbox shows it as received');
+select pg_temp.expect_fail($q$select public.fanly_send_message('00000000-0000-0000-0000-00000000000a', (select v from t where k='chat')::uuid, '   ')$q$, 'invalid_body');
+reset role;
+select pg_temp.check((select count(*) from realtime.sent where topic in ('fanly:' || :a, 'fanly:' || :b) and private) = 2, 'message pushed to both private inboxes');
+set local role service_role;
 
--- C is a stranger: sees nothing, cannot write, block or report.
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000c';
-select pg_temp.check((select count(*) from public.messages) = 0, 'stranger reads no messages');
-select pg_temp.check((select count(*) from public.my_chats()) = 0, 'stranger has no chats');
-select pg_temp.expect_fail($q$select public.send_message((select v from t where k='chat')::uuid, 'x')$q$, 'forbidden');
-select pg_temp.expect_fail($q$select public.block_peer((select v from t where k='chat')::uuid)$q$, 'forbidden');
-select pg_temp.expect_fail($q$select public.report_peer((select v from t where k='chat')::uuid)$q$, 'forbidden');
-select pg_temp.expect_fail($q$select public.find_match(array['DROP TABLE'])$q$, 'invalid_artists');
+-- C is a stranger: sees nothing, cannot read, write, block or report.
+select pg_temp.check((select count(*) from public.fanly_my_chats(:c)) = 0, 'stranger has no chats');
+select pg_temp.expect_fail($q$select * from public.fanly_chat_messages('00000000-0000-0000-0000-00000000000c', (select v from t where k='chat')::uuid)$q$, 'forbidden');
+select pg_temp.expect_fail($q$select public.fanly_send_message('00000000-0000-0000-0000-00000000000c', (select v from t where k='chat')::uuid, 'x')$q$, 'forbidden');
+select pg_temp.expect_fail($q$select public.fanly_block_peer('00000000-0000-0000-0000-00000000000c', (select v from t where k='chat')::uuid)$q$, 'forbidden');
+select pg_temp.expect_fail($q$select public.fanly_report_peer('00000000-0000-0000-0000-00000000000c', (select v from t where k='chat')::uuid)$q$, 'forbidden');
+select pg_temp.expect_fail($q$select public.fanly_find_match('00000000-0000-0000-0000-00000000000c', array['DROP TABLE'])$q$, 'invalid_artists');
+select pg_temp.expect_fail($q$select public.fanly_find_match(null, array['nancy'])$q$, 'not_authenticated');
 
 -- Report twice counts once; block stops messages both ways and future matches.
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000b';
-select public.report_peer((select v from t where k='chat')::uuid);
-select public.report_peer((select v from t where k='chat')::uuid);
-select public.block_peer((select v from t where k='chat')::uuid);
-select pg_temp.check((select blocked and reported from public.my_chats()), 'blocker sees chat as blocked and reported');
-select pg_temp.expect_fail($q$select public.send_message((select v from t where k='chat')::uuid, 'x')$q$, 'blocked');
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000a';
-select pg_temp.expect_fail($q$select public.send_message((select v from t where k='chat')::uuid, 'x')$q$, 'blocked');
-select pg_temp.check((select not blocked from public.my_chats()), 'blocked fan is not told');
-select pg_temp.check(public.find_match(array['nancy']) is null, 'blocked fan waits');
-set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000b';
-select pg_temp.check(public.find_match(array['nancy']) is null, 'blocked pair is never matched again');
-
--- Signed-out visitors can do nothing.
+select public.fanly_report_peer(:b, (select v from t where k='chat')::uuid);
+select public.fanly_report_peer(:b, (select v from t where k='chat')::uuid);
+select public.fanly_block_peer(:b, (select v from t where k='chat')::uuid);
+select pg_temp.check((select blocked and reported from public.fanly_my_chats(:b)), 'blocker sees chat as blocked and reported');
+select pg_temp.expect_fail($q$select public.fanly_send_message('00000000-0000-0000-0000-00000000000b', (select v from t where k='chat')::uuid, 'x')$q$, 'blocked');
+select pg_temp.expect_fail($q$select public.fanly_send_message('00000000-0000-0000-0000-00000000000a', (select v from t where k='chat')::uuid, 'x')$q$, 'blocked');
+select pg_temp.check((select not blocked from public.fanly_my_chats(:a)), 'blocked fan is not told');
+select pg_temp.check(public.fanly_find_match(:a, array['nancy']) is null, 'blocked fan waits');
+select pg_temp.check(public.fanly_find_match(:b, array['nancy']) is null, 'blocked pair is never matched again');
 reset role;
 select pg_temp.check((select count(*) from public.reports) = 1, 'one report stored');
+
+-- Browsers can do nothing, signed in or not.
+set local role authenticated;
+set local "request.jwt.claim.sub" = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.expect_fail($q$select public.fanly_my_chats('00000000-0000-0000-0000-00000000000a')$q$, '%permission denied%');
+select pg_temp.expect_fail($q$select public.fanly_send_message('00000000-0000-0000-0000-00000000000a', (select v from t where k='chat')::uuid, 'x')$q$, '%permission denied%');
+select pg_temp.expect_fail($q$select public.fanly_find_match('00000000-0000-0000-0000-00000000000a', array['nancy'])$q$, '%permission denied%');
+select pg_temp.expect_fail($q$select * from public.messages$q$, '%permission denied%');
+select pg_temp.expect_fail($q$select * from public.chat_members$q$, '%permission denied%');
+reset role;
 set local role anon;
-set local "request.jwt.claim.sub" = '';
-select pg_temp.expect_fail($q$select public.my_chats()$q$, '%permission denied%');
-select pg_temp.expect_fail($q$select public.find_match(array['nancy'])$q$, '%permission denied%');
+select pg_temp.expect_fail($q$select public.fanly_my_chats('00000000-0000-0000-0000-00000000000a')$q$, '%permission denied%');
 select pg_temp.expect_fail($q$select * from public.messages$q$, '%permission denied%');
 reset role;
 rollback;

@@ -1,0 +1,46 @@
+// The only place chat data is read or written. Every call names the fan the
+// server has already verified; nothing here trusts an id sent by the browser.
+import { z } from "zod";
+import { getSupabaseAdmin } from "@/integrations/supabase/client.server";
+import { chatRowSchema, messageRowSchema, type ChatRow, type MessageRow } from "./fanly-rows";
+
+async function call(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await getSupabaseAdmin().rpc(fn, args);
+  if (error) {
+    console.error(`[fanly] ${fn} failed: ${error.code} ${error.message}`);
+    throw new Error("chat_failed");
+  }
+  const result: unknown = data;
+  return result;
+}
+
+export async function myChats(userId: string): Promise<ChatRow[]> {
+  return z.array(chatRowSchema).parse((await call("fanly_my_chats", { p_uid: userId })) ?? []);
+}
+
+export async function chatMessages(userId: string, chatId: string): Promise<MessageRow[]> {
+  const rows = await call("fanly_chat_messages", { p_uid: userId, p_chat_id: chatId });
+  return z.array(messageRowSchema).parse(rows ?? []);
+}
+
+export async function sendMessage(userId: string, chatId: string, body: string): Promise<MessageRow> {
+  const row = await call("fanly_send_message", { p_uid: userId, p_chat_id: chatId, p_body: body });
+  return messageRowSchema.parse(row);
+}
+
+export async function findMatch(userId: string, artistIds: string[]): Promise<string | null> {
+  const chatId = await call("fanly_find_match", { p_uid: userId, p_artist_ids: artistIds });
+  return typeof chatId === "string" ? chatId : null;
+}
+
+export async function cancelMatch(userId: string): Promise<void> {
+  await call("fanly_cancel_match", { p_uid: userId });
+}
+
+export async function blockPeer(userId: string, chatId: string): Promise<void> {
+  await call("fanly_block_peer", { p_uid: userId, p_chat_id: chatId });
+}
+
+export async function reportPeer(userId: string, chatId: string): Promise<void> {
+  await call("fanly_report_peer", { p_uid: userId, p_chat_id: chatId });
+}

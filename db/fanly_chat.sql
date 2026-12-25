@@ -1,4 +1,7 @@
 -- Fanly real chat: tables, access rules, matching, messages, block and report.
+-- The browser never touches these tables or functions. Every request goes to the
+-- app's server, which checks who is signed in and then calls the functions below
+-- with that fan's id. Only the server's key (service_role) may call them.
 -- Run the whole file once in Supabase: SQL Editor -> New query -> paste -> Run.
 -- Safe to run again: it only creates what is missing and replaces the functions.
 
@@ -68,37 +71,30 @@ alter table public.blocks enable row level security;
 alter table public.reports enable row level security;
 alter table public.match_queue enable row level security;
 
--- Nobody reads or writes the tables directly, except reading messages of
--- one's own chats. Everything else goes through the functions below, which
--- always act as the signed-in user (auth.uid()), never as a user id sent
--- by the app.
+-- Nobody signed in from a browser reads or writes the tables. There are no
+-- policies, so row level security denies everything to them as well.
 revoke all on public.chats, public.chat_members, public.messages,
   public.blocks, public.reports, public.match_queue
   from public, anon, authenticated;
-grant select on public.messages to authenticated;
 
-create or replace function public.is_chat_member(p_chat_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.chat_members m
-    where m.chat_id = p_chat_id and m.user_id = (select auth.uid())
-  );
-$$;
-
+-- Remove the earlier browser-callable version of this file, if it was ever run.
 drop policy if exists "Members read their chat messages" on public.messages;
-create policy "Members read their chat messages" on public.messages
-  for select to authenticated
-  using (public.is_chat_member(chat_id));
+drop function if exists public.is_chat_member(uuid);
+drop function if exists public.fanly_peer(uuid);
+drop function if exists public.find_match(text[]);
+drop function if exists public.cancel_match();
+drop function if exists public.send_message(uuid, text);
+drop function if exists public.my_chats();
+drop function if exists public.block_peer(uuid);
+drop function if exists public.report_peer(uuid);
 
 -- ---------------------------------------------------------------- helpers
 
--- The other fan in a chat the caller belongs to; fails for anyone else.
-create or replace function public.fanly_peer(p_chat_id uuid)
+-- p_uid is always the fan the app's server has just verified, never a value
+-- that came from the browser.
+
+-- The other fan in a chat p_uid belongs to; fails for anyone else.
+create or replace function public.fanly_peer(p_uid uuid, p_chat_id uuid)
 returns uuid
 language plpgsql
 stable
@@ -106,20 +102,19 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
   v_peer uuid;
 begin
-  if v_uid is null then
+  if p_uid is null then
     raise exception 'not_authenticated' using errcode = '28000';
   end if;
   if not exists (
-    select 1 from public.chat_members m where m.chat_id = p_chat_id and m.user_id = v_uid
+    select 1 from public.chat_members m where m.chat_id = p_chat_id and m.user_id = p_uid
   ) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   select m.user_id into v_peer
   from public.chat_members m
-  where m.chat_id = p_chat_id and m.user_id <> v_uid
+  where m.chat_id = p_chat_id and m.user_id <> p_uid
   limit 1;
   if v_peer is null then
     raise exception 'forbidden' using errcode = '42501';
@@ -130,22 +125,21 @@ $$;
 
 -- ---------------------------------------------------------------- matching
 
--- Call repeatedly while waiting. Returns the chat id once two fans who share
--- an artist are paired, otherwise null (and keeps the caller in the queue).
-create or replace function public.find_match(p_artist_ids text[])
+-- Called repeatedly while waiting. Returns the chat id once two fans who share
+-- an artist are paired, otherwise null (and keeps the fan in the queue).
+create or replace function public.fanly_find_match(p_uid uuid, p_artist_ids text[])
 returns uuid
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
   v_mine public.match_queue;
   v_peer public.match_queue;
   v_artist text;
   v_chat uuid;
 begin
-  if v_uid is null then
+  if p_uid is null then
     raise exception 'not_authenticated' using errcode = '28000';
   end if;
   if p_artist_ids is null
@@ -157,35 +151,35 @@ begin
   -- One pairing at a time, so two fans can never grab the same partner.
   perform pg_advisory_xact_lock(hashtext('fanly_match'));
 
-  select * into v_mine from public.match_queue q where q.user_id = v_uid;
+  select * into v_mine from public.match_queue q where q.user_id = p_uid;
   if found and v_mine.matched_chat_id is not null then
-    delete from public.match_queue q where q.user_id = v_uid;
+    delete from public.match_queue q where q.user_id = p_uid;
     return v_mine.matched_chat_id;
   end if;
 
   select q.* into v_peer
   from public.match_queue q
-  where q.user_id <> v_uid
+  where q.user_id <> p_uid
     and q.matched_chat_id is null
     and q.seen_at > now() - interval '15 seconds'
     and q.artist_ids && p_artist_ids
     and not exists (
       select 1 from public.blocks b
-      where (b.blocker_id = v_uid and b.blocked_id = q.user_id)
-         or (b.blocker_id = q.user_id and b.blocked_id = v_uid)
+      where (b.blocker_id = p_uid and b.blocked_id = q.user_id)
+         or (b.blocker_id = q.user_id and b.blocked_id = p_uid)
     )
     and not exists (
       select 1
       from public.chat_members a
       join public.chat_members b on b.chat_id = a.chat_id
-      where a.user_id = v_uid and b.user_id = q.user_id
+      where a.user_id = p_uid and b.user_id = q.user_id
     )
   order by q.created_at
   limit 1;
 
   if not found then
     insert into public.match_queue (user_id, artist_ids)
-    values (v_uid, p_artist_ids)
+    values (p_uid, p_artist_ids)
     on conflict (user_id) do update
       set artist_ids = excluded.artist_ids, seen_at = now();
     return null;
@@ -200,37 +194,37 @@ begin
 
   insert into public.chats (artist_id) values (v_artist) returning id into v_chat;
   insert into public.chat_members (chat_id, user_id, alias_no) values
-    (v_chat, v_uid, 100 + floor(random() * 900)::int),
+    (v_chat, p_uid, 100 + floor(random() * 900)::int),
     (v_chat, v_peer.user_id, 100 + floor(random() * 900)::int);
 
   update public.match_queue q set matched_chat_id = v_chat where q.user_id = v_peer.user_id;
-  delete from public.match_queue q where q.user_id = v_uid;
+  delete from public.match_queue q where q.user_id = p_uid;
   return v_chat;
 end;
 $$;
 
-create or replace function public.cancel_match()
+create or replace function public.fanly_cancel_match(p_uid uuid)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
   delete from public.match_queue q
-  where q.user_id = (select auth.uid()) and q.matched_chat_id is null;
+  where q.user_id = p_uid and q.matched_chat_id is null;
 $$;
 
 -- ---------------------------------------------------------------- messages
 
--- The sender is always the signed-in user; the app cannot choose it.
-create or replace function public.send_message(p_chat_id uuid, p_body text)
+-- The sender is always the verified fan. The new message is then pushed live
+-- to the private inbox of each of the two members (Supabase Realtime).
+create or replace function public.fanly_send_message(p_uid uuid, p_chat_id uuid, p_body text)
 returns public.messages
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
-  v_peer uuid := public.fanly_peer(p_chat_id);
+  v_peer uuid := public.fanly_peer(p_uid, p_chat_id);
   v_body text := btrim(coalesce(p_body, ''));
   v_row public.messages;
 begin
@@ -239,22 +233,51 @@ begin
   end if;
   if exists (
     select 1 from public.blocks b
-    where (b.blocker_id = v_uid and b.blocked_id = v_peer)
-       or (b.blocker_id = v_peer and b.blocked_id = v_uid)
+    where (b.blocker_id = p_uid and b.blocked_id = v_peer)
+       or (b.blocker_id = v_peer and b.blocked_id = p_uid)
   ) then
     raise exception 'blocked' using errcode = '42501';
   end if;
 
   insert into public.messages (chat_id, sender_id, body)
-  values (p_chat_id, v_uid, v_body)
+  values (p_chat_id, p_uid, v_body)
   returning * into v_row;
   update public.chats c set last_message_at = v_row.created_at where c.id = p_chat_id;
+
+  -- A stored message is never lost because the live push failed.
+  begin
+    perform realtime.send(to_jsonb(v_row), 'message', 'fanly:' || v_peer::text, true);
+    perform realtime.send(to_jsonb(v_row), 'message', 'fanly:' || p_uid::text, true);
+  exception when others then
+    null;
+  end;
   return v_row;
 end;
 $$;
 
--- The caller's chats, newest activity first.
-create or replace function public.my_chats()
+-- The history of one chat, oldest first (latest 500); only for its members.
+create or replace function public.fanly_chat_messages(p_uid uuid, p_chat_id uuid)
+returns setof public.messages
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.fanly_peer(p_uid, p_chat_id);
+  return query
+    select x.* from (
+      select m.* from public.messages m
+      where m.chat_id = p_chat_id
+      order by m.created_at desc
+      limit 500
+    ) x
+    order by x.created_at;
+end;
+$$;
+
+-- The fan's chats, newest activity first.
+create or replace function public.fanly_my_chats(p_uid uuid)
 returns table (
   chat_id uuid,
   artist_id text,
@@ -297,71 +320,65 @@ as $$
     order by m.created_at desc
     limit 1
   ) lm on true
-  where me.user_id = (select auth.uid())
+  where me.user_id = p_uid
   order by coalesce(lm.created_at, c.created_at) desc;
 $$;
 
 -- ---------------------------------------------------------------- block / report
 
-create or replace function public.block_peer(p_chat_id uuid)
+create or replace function public.fanly_block_peer(p_uid uuid, p_chat_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_peer uuid := public.fanly_peer(p_chat_id);
+  v_peer uuid := public.fanly_peer(p_uid, p_chat_id);
 begin
   insert into public.blocks (blocker_id, blocked_id)
-  values (auth.uid(), v_peer)
+  values (p_uid, v_peer)
   on conflict do nothing;
 end;
 $$;
 
-create or replace function public.report_peer(p_chat_id uuid)
+create or replace function public.fanly_report_peer(p_uid uuid, p_chat_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_peer uuid := public.fanly_peer(p_chat_id);
+  v_peer uuid := public.fanly_peer(p_uid, p_chat_id);
 begin
   insert into public.reports (chat_id, reporter_id, reported_id)
-  values (p_chat_id, auth.uid(), v_peer)
+  values (p_chat_id, p_uid, v_peer)
   on conflict do nothing;
 end;
 $$;
 
--- Signed-in fans must be able to reach the public schema at all; without this
--- every call fails with "permission denied for schema public".
-grant usage on schema public to authenticated;
-
--- Only signed-in fans (guests included) may call the functions.
+-- Only the app's server may call the functions; browsers (anon and signed-in
+-- fans alike) may not.
 revoke all on function
-  public.is_chat_member(uuid), public.fanly_peer(uuid), public.find_match(text[]),
-  public.cancel_match(), public.send_message(uuid, text), public.my_chats(),
-  public.block_peer(uuid), public.report_peer(uuid)
-  from public, anon;
+  public.fanly_peer(uuid, uuid), public.fanly_find_match(uuid, text[]),
+  public.fanly_cancel_match(uuid), public.fanly_send_message(uuid, uuid, text),
+  public.fanly_chat_messages(uuid, uuid), public.fanly_my_chats(uuid),
+  public.fanly_block_peer(uuid, uuid), public.fanly_report_peer(uuid, uuid)
+  from public, anon, authenticated;
+grant usage on schema public to service_role;
 grant execute on function
-  public.is_chat_member(uuid), public.find_match(text[]), public.cancel_match(),
-  public.send_message(uuid, text), public.my_chats(),
-  public.block_peer(uuid), public.report_peer(uuid)
-  to authenticated;
-revoke all on function public.fanly_peer(uuid) from authenticated;
+  public.fanly_find_match(uuid, text[]),
+  public.fanly_cancel_match(uuid), public.fanly_send_message(uuid, uuid, text),
+  public.fanly_chat_messages(uuid, uuid), public.fanly_my_chats(uuid),
+  public.fanly_block_peer(uuid, uuid), public.fanly_report_peer(uuid, uuid)
+  to service_role;
 
 -- ---------------------------------------------------------------- realtime
 
--- New messages reach the two members of a chat instantly.
-do $$
-begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
-  ) then
-    alter publication supabase_realtime add table public.messages;
-  end if;
-end;
-$$;
+-- Each fan may listen only to their own private inbox, "fanly:<their id>".
+-- This is the Realtime service's own table, not the app's data.
+drop policy if exists "Fans listen to their own inbox" on realtime.messages;
+create policy "Fans listen to their own inbox" on realtime.messages
+  for select to authenticated
+  using (realtime.topic() = 'fanly:' || (select auth.uid())::text);
 
 commit;

@@ -48,10 +48,11 @@ Common findings:
 
 ## Project rules
 
+- The browser never reads or writes chat data in the database: it only signs in (`src/lib/supabase-browser.ts`) and listens to its own private Realtime inbox. Chat reads and writes go through `src/lib/fanly-chat.functions.ts` behind `fanlyAuth`, and SQL functions take the verified user id and are executable by service_role only. Why: the owner requires that nothing in the database be callable from a browser.
 - External Supabase clients live only in `src/integrations/supabase/client.server.ts`; read FANLY_APP_SB_* from process.env inside server calls, verify bearer sessions with auth.getUser, and authorize each resource before service-role access. Why: credentials and data access must stay on the server.
 - Never execute `db/lock_public_access.sql` without explicit user approval. Why: it is a review-only script that can break existing direct clients.
 
-- All app data (chosen artists, chats, messages) is read and written only through `src/lib/fanly-store.ts`; screens never touch storage directly. Why: it is a browser-only demo layer today and gets swapped for the real backend in one place.
+- All app data (chosen artists, chats, messages) is read and written only through `src/lib/fanly-store.ts`; screens never touch storage directly. Why: the backend can change in one place.
 - Pure business rules live in their own module under `src/lib/` with a test in `src/test/` (e.g. `selection.ts`). Why: rules stay testable without the UI.
 - UI is phone-width (`Screen` in `src/components/Screen.tsx`); colors and fonts come from tokens in `src/styles.css`.
 - Every visible string, artist names included, comes from `src/lib/i18n.ts` (`useT`), never hard-coded in a screen; layout uses logical or `rtl:`/`ltr:` classes. Why: the app runs in two languages with opposite directions.
