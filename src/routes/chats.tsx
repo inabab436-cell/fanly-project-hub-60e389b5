@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LogIn, LogOut, Share } from "lucide-react";
+import { LogIn, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Monogram } from "@/components/Monogram";
 import { LangToggle, Screen, Wordmark, iconButton, primaryButton } from "@/components/Screen";
@@ -53,13 +53,6 @@ function Chats() {
               <LogIn className="size-[1.125rem] rtl:rotate-180" strokeWidth={1.75} />
             </Link>
           ) : null}
-          <Link
-            to="/share"
-            aria-label={t.shareCard}
-            className={iconButton}
-          >
-            <Share className="size-[1.125rem]" strokeWidth={1.75} />
-          </Link>
         </div>
       </header>
 
