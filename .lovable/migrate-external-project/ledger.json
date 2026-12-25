@@ -9,23 +9,23 @@
  {
   "capability": "schema",
   "source": "db/fanly_chat.sql: chats, chat_members, messages, blocks, reports, match_queue in the owner's separate Supabase project",
-  "outcome": "preserve (files copied, not applied here)",
+  "outcome": "preserve (stays in the owner's Supabase project)",
   "status": "pending",
-  "next_action": "user chooses: connect the existing Supabase project or recreate it in Lovable Cloud"
+  "next_action": "tables exist there; access for signed-in users not checked (needs a real account)"
  },
  {
   "capability": "records",
   "source": "none in repo",
-  "outcome": "pending",
-  "status": "pending",
-  "next_action": "depends on the backend choice"
+  "outcome": "preserve (stay in the owner's Supabase project)",
+  "status": "verified",
+  "next_action": "none"
  },
  {
   "capability": "auth identities",
   "source": "Supabase auth (guest + email/password) via src/lib/supabase-browser.ts",
-  "outcome": "preserve code",
+  "outcome": "preserve",
   "status": "pending",
-  "next_action": "depends on the backend choice"
+  "next_action": "anonymous sign-ins are disabled in the Supabase project (signup returns 422), so guest matching fails; user enables Authentication → Sign In / Providers → Allow anonymous sign-ins"
  },
  {
   "capability": "authorization",
@@ -46,7 +46,7 @@
   "source": "Supabase via FANLY_APP_SB_URL / FANLY_APP_SB_ANON / FANLY_APP_SB_SERVICE",
   "outcome": "preserve",
   "status": "pending",
-  "next_action": "secrets not set in this project"
+  "next_action": "URL and both keys accepted by Supabase; guest sign-in blocked by the setting above"
  },
  {
   "capability": "public endpoints, callbacks, webhooks",
@@ -65,9 +65,9 @@
  {
   "capability": "secrets",
   "source": "FANLY_APP_SB_URL, FANLY_APP_SB_ANON, FANLY_APP_SB_SERVICE (names only)",
-  "outcome": "request when needed",
-  "status": "pending",
-  "next_action": "user adds them if the existing Supabase project is kept"
+  "outcome": "set",
+  "status": "verified",
+  "next_action": "none"
  },
  {
   "capability": "cutover",
@@ -81,6 +81,6 @@
   "source": "tests + browser",
   "outcome": "migrate",
   "status": "pending",
-  "next_action": "15 tests pass; home, pick, chats and sign-in screens render at 390x844; matching, chat and sign-in not exercised (no backend connected)"
+  "next_action": "15 tests pass; screens render; /api/fanly/session returns 401 for a bad token; find-a-fan reaches Supabase and fails on disabled anonymous sign-ins; matching, chat and email sign-in not exercised"
  }
 ]
