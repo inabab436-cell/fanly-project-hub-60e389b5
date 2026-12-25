@@ -333,6 +333,10 @@ begin
 end;
 $$;
 
+-- Signed-in fans must be able to reach the public schema at all; without this
+-- every call fails with "permission denied for schema public".
+grant usage on schema public to authenticated;
+
 -- Only signed-in fans (guests included) may call the functions.
 revoke all on function
   public.is_chat_member(uuid), public.fanly_peer(uuid), public.find_match(text[]),

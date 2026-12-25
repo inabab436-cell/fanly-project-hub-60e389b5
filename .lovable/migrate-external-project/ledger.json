@@ -11,7 +11,7 @@
   "source": "db/fanly_chat.sql: chats, chat_members, messages, blocks, reports, match_queue in the owner's separate Supabase project",
   "outcome": "preserve (stays in the owner's Supabase project)",
   "status": "pending",
-  "next_action": "tables exist there; access for signed-in users not checked (needs a real account)"
+  "next_action": "tables and functions exist; role authenticated lacks USAGE on schema public (42501), so every chat call fails; user runs the three GRANT statements given in chat"
  },
  {
   "capability": "records",
@@ -25,7 +25,7 @@
   "source": "Supabase auth (guest + email/password) via src/lib/supabase-browser.ts",
   "outcome": "preserve",
   "status": "pending",
-  "next_action": "anonymous sign-ins are disabled in the Supabase project (signup returns 422), so guest matching fails; user enables Authentication → Sign In / Providers → Allow anonymous sign-ins"
+  "next_action": "anonymous sign-ins now enabled and working; email save/sign-in not exercised; user adds the app URL under Authentication → URL Configuration"
  },
  {
   "capability": "authorization",
@@ -46,7 +46,7 @@
   "source": "Supabase via FANLY_APP_SB_URL / FANLY_APP_SB_ANON / FANLY_APP_SB_SERVICE",
   "outcome": "preserve",
   "status": "pending",
-  "next_action": "URL and both keys accepted by Supabase; guest sign-in blocked by the setting above"
+  "next_action": "blocked on the schema grant above"
  },
  {
   "capability": "public endpoints, callbacks, webhooks",
@@ -81,6 +81,6 @@
   "source": "tests + browser",
   "outcome": "migrate",
   "status": "pending",
-  "next_action": "15 tests pass; screens render; /api/fanly/session returns 401 for a bad token; find-a-fan reaches Supabase and fails on disabled anonymous sign-ins; matching, chat and email sign-in not exercised"
+  "next_action": "guest sign-in works from the app; find_match/my_chats return 403 until the grant is run; two-fan chat, realtime, report and block test script written but stops at matching"
  }
 ]
