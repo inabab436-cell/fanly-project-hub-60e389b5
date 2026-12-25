@@ -2,6 +2,7 @@
 // database behind per-user access rules; only the artist choice stays on the device.
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session } from "@supabase/supabase-js";
+import { z } from "zod";
 import {
   setFavorite as applyFavorite,
   toggleExtra as applyExtra,
@@ -76,13 +77,21 @@ function saveSelection() {
   }
 }
 
+const savedSchema = z.object({
+  favorite: z.string().nullable().catch(null),
+  extras: z.array(z.string()).catch([]),
+});
+
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;
   let saved: Partial<Selection> = {};
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) saved = JSON.parse(raw) as Partial<Selection>;
+    if (raw) {
+      const parsed = savedSchema.safeParse(JSON.parse(raw));
+      if (parsed.success) saved = parsed.data;
+    }
   } catch {
     saved = {};
   }
@@ -158,19 +167,26 @@ export function toggleExtraArtist(id: string) {
 
 // ------------------------------------------------------------ chats
 
-type ChatRow = {
-  chat_id: string;
-  artist_id: string;
-  created_at: string;
-  peer_alias: number;
-  last_body: string | null;
-  last_mine: boolean | null;
-  last_at: string | null;
-  blocked: boolean;
-  reported: boolean;
-};
+const chatRowSchema = z.object({
+  chat_id: z.string(),
+  artist_id: z.string(),
+  created_at: z.string(),
+  peer_alias: z.union([z.number(), z.string()]),
+  last_body: z.string().nullable(),
+  last_mine: z.boolean().nullable(),
+  last_at: z.string().nullable(),
+  blocked: z.boolean(),
+  reported: z.boolean(),
+});
 
-type MessageRow = { id: string; chat_id: string; sender_id: string; body: string; created_at: string };
+const messageRowSchema = z.object({
+  id: z.string(),
+  chat_id: z.string(),
+  sender_id: z.string(),
+  body: z.string(),
+  created_at: z.string(),
+});
+type MessageRow = z.infer<typeof messageRowSchema>;
 
 function toMessage(row: MessageRow): Message {
   return {
@@ -188,7 +204,9 @@ export async function loadChats(): Promise<void> {
   const { data, error } = await sb.rpc("my_chats");
   if (error) throw new Error("load_failed");
   if (state.userId !== userId) return;
-  const rows = (data ?? []) as ChatRow[];
+  const parsed = z.array(chatRowSchema).safeParse(data ?? []);
+  if (!parsed.success) throw new Error("load_failed");
+  const rows = parsed.data;
   const previous = new Map(state.chats.map((c) => [c.id, c]));
   set({
     chatsLoaded: true,
@@ -229,12 +247,12 @@ function addMessage(row: MessageRow) {
     const isLatest = !c.last || message.at >= c.last.at;
     return {
       ...c,
-      messages: known || !c.loaded ? c.messages : [...c.messages, message].sort((a, b) => a.at - b.at),
+      messages: known || !c.loaded ? c.messages : [...c.messages, message].toSorted((a, b) => a.at - b.at),
       last: isLatest ? { text: message.text, mine: message.from === "me", at: message.at } : c.last,
     };
   });
   // Newest conversation first.
-  const sorted = [...state.chats].sort(
+  const sorted = state.chats.toSorted(
     (a, b) => (b.last?.at ?? b.createdAt) - (a.last?.at ?? a.createdAt),
   );
   set({ chats: sorted });
@@ -247,7 +265,8 @@ async function startInbox() {
   inbox = sb
     .channel(`fanly-inbox-${state.userId}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
-      addMessage(payload.new as MessageRow);
+      const row = messageRowSchema.safeParse(payload.new);
+      if (row.success) addMessage(row.data);
     })
     .subscribe();
 }
@@ -273,7 +292,9 @@ export async function openChat(chatId: string): Promise<void> {
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw new Error("load_failed");
-  const rows = ((data ?? []) as MessageRow[]).reverse();
+  const parsed = z.array(messageRowSchema).safeParse(data ?? []);
+  if (!parsed.success) throw new Error("load_failed");
+  const rows = parsed.data.toReversed();
   updateChat(chatId, (c) => ({ ...c, loaded: true, messages: rows.map(toMessage) }));
 }
 
@@ -282,8 +303,9 @@ export async function sendMessage(chatId: string, text: string): Promise<void> {
   if (!body) return;
   const sb = await getSupabase();
   const { data, error } = await sb.rpc("send_message", { p_chat_id: chatId, p_body: body });
-  if (error || !data) throw new Error("send_failed");
-  addMessage(data as MessageRow);
+  const row = messageRowSchema.safeParse(data);
+  if (error || !row.success) throw new Error("send_failed");
+  addMessage(row.data);
 }
 
 export async function reportChat(id: string): Promise<void> {

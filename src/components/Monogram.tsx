@@ -16,10 +16,11 @@ export function Monogram({
 }) {
   const { lang } = useT();
   const photo = artistPhoto(artist.id);
+  const style: CSSProperties & Record<"--h", number> = { "--h": artist.hue };
   return (
     <span
       aria-hidden="true"
-      style={{ "--h": artist.hue } as CSSProperties}
+      style={style}
       className={cn(
         "monogram inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-display leading-none",
         className,

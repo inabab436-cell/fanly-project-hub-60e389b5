@@ -254,7 +254,7 @@ function subscribe(listener: () => void) {
 }
 
 export function useT(): { lang: Lang; t: Strings } {
-  const current = useSyncExternalStore(subscribe, getLang, () => "ar" as Lang);
+  const current = useSyncExternalStore(subscribe, getLang, (): Lang => "ar");
   return { lang: current, t: STRINGS[current] };
 }
 
