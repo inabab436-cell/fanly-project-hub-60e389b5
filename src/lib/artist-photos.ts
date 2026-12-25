@@ -1,10 +1,24 @@
+import ahlam from "@/assets/artists/ahlam.webp.asset.json";
+import angham from "@/assets/artists/angham.webp.asset.json";
+import nancy from "@/assets/artists/nancy.webp.asset.json";
+import nadine from "@/assets/artists/nadine.webp.asset.json";
+import carole from "@/assets/artists/carole.webp.asset.json";
+import najwa from "@/assets/artists/najwa.webp.asset.json";
+import sherine from "@/assets/artists/sherine.webp.asset.json";
+
 /**
  * Portraits by artist id; an artist without one falls back to her letter monogram.
- * Empty for now: the portraits lived in the original project's asset storage and
- * did not come across with the code. Add each as a CDN asset pointer under
- * src/assets/artists/ and map its url here.
+ * Each is a square CDN asset pointer under src/assets/artists/.
  */
-const PHOTOS: Readonly<Record<string, string>> = {};
+const PHOTOS: Readonly<Record<string, string>> = {
+  ahlam: ahlam.url,
+  angham: angham.url,
+  nancy: nancy.url,
+  nadine: nadine.url,
+  carole: carole.url,
+  najwa: najwa.url,
+  sherine: sherine.url,
+};
 
 export function artistPhoto(id: string): string | undefined {
   return PHOTOS[id];
