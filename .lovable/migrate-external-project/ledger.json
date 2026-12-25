@@ -9,9 +9,9 @@
  {
   "capability": "schema",
   "source": "db/fanly_chat.sql: chats, chat_members, messages, blocks, reports, match_queue in the owner's separate Supabase project",
-  "outcome": "replace: db/fanly_chat.sql now exposes fanly_* functions to service_role only",
-  "status": "pending",
-  "next_action": "user runs fanly_chat_v3.sql in the Supabase SQL Editor; passes db/fanly_chat.test.sql on a throwaway Postgres"
+  "outcome": "replace: fanly_* functions for service_role only",
+  "status": "verified",
+  "next_action": "none (run by the user; passes db/fanly_chat.test.sql)"
  },
  {
   "capability": "records",
@@ -25,7 +25,7 @@
   "source": "Supabase auth (guest + email/password) via src/lib/supabase-browser.ts",
   "outcome": "preserve",
   "status": "pending",
-  "next_action": "anonymous sign-ins now enabled and working; email save/sign-in not exercised; user adds the app URL under Authentication → URL Configuration"
+  "next_action": "guest sign-in verified; email save/sign-in needs the user to try with a real mailbox and the app URL added under Authentication → URL Configuration"
  },
  {
   "capability": "authorization",
@@ -45,8 +45,8 @@
   "capability": "external providers",
   "source": "Supabase via FANLY_APP_SB_URL / FANLY_APP_SB_ANON / FANLY_APP_SB_SERVICE",
   "outcome": "preserve",
-  "status": "pending",
-  "next_action": "server reaches Supabase with the verified fan; functions missing until the SQL is run"
+  "status": "verified",
+  "next_action": "none"
  },
  {
   "capability": "public endpoints, callbacks, webhooks",
@@ -81,6 +81,6 @@
   "source": "tests + browser",
   "outcome": "migrate",
   "status": "pending",
-  "next_action": "19 tests pass; browser only calls Supabase auth; server calls fail with PGRST202 until the SQL is run; then run the two-fan test (match, live messages via private broadcast, history, report, block) and email save/sign-in"
+  "next_action": "guests verified in two browsers: match, live messages both ways, history after reload, inbox; browser never calls the database. Not exercised: report, block, email save and sign-in (email confirmation needs a real mailbox)"
  }
 ]

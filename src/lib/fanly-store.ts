@@ -321,13 +321,25 @@ export async function blockChat(id: string): Promise<void> {
 
 // ------------------------------------------------------------ matching
 
-/** Guests get a session quietly the first time they look for a fan. */
-async function ensureSession(): Promise<void> {
+let signingIn: Promise<void> | null = null;
+
+async function startSession(): Promise<void> {
   const sb = await getSupabase();
   const { data } = await sb.auth.getSession();
   if (data.session) return;
   const { error } = await sb.auth.signInAnonymously();
   if (error) throw new Error("guest_failed");
+}
+
+/**
+ * Guests get a session quietly the first time they look for a fan. Two searches
+ * starting together share one sign-in, so a fan is never two guests at once.
+ */
+function ensureSession(): Promise<void> {
+  signingIn ??= startSession().finally(() => {
+    signingIn = null;
+  });
+  return signingIn;
 }
 
 /** Ask once for a partner; returns the chat id when paired, null while still waiting. */

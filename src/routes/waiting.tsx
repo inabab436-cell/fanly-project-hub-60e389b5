@@ -32,6 +32,14 @@ function Waiting() {
   const [lineIndex, setLineIndex] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const done = useRef(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     setLineIndex(Math.floor(Math.random() * 4));
@@ -53,13 +61,16 @@ function Waiting() {
     async function ask() {
       try {
         const chatId = await findMatch(pool);
-        if (!active) return;
-        setFailed(false);
-        if (chatId) {
+        // A match found by a search that was restarted (e.g. after widening) still
+        // counts: the chat exists and the other fan is already in it.
+        if (chatId && mounted.current && !done.current) {
           done.current = true;
           void navigate({ to: "/chat/$chatId", params: { chatId }, replace: true });
           return;
         }
+        if (!active) return;
+        setFailed(false);
+        if (chatId) return;
       } catch {
         if (!active) return;
         setFailed(true);
