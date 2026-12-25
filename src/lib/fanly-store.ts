@@ -41,9 +41,9 @@ export type Chat = {
 
 /**
  * none: not signed in. guest: chatting without an account (gone when they leave).
- * unfinished: email confirmed, password not chosen yet. saved: a full account.
+ * saved: signed in with Google, so the chats stay.
  */
-export type Account = "none" | "guest" | "unfinished" | "saved";
+export type Account = "none" | "guest" | "saved";
 
 type State = Selection & {
   /** The artist choice has been read from the device. */
@@ -126,18 +126,19 @@ function start() {
 
 function accountOf(session: Session | null): Account {
   if (!session) return "none";
-  const user = session.user;
-  if (user.is_anonymous) return "guest";
-  return user.user_metadata["fanly_saved"] === true ? "saved" : "unfinished";
+  return session.user.is_anonymous ? "guest" : "saved";
 }
 
 function applySession(session: Session | null) {
   const userId = session?.user.id ?? null;
   const changed = userId !== state.userId;
+  const account = accountOf(session);
+  // A saved fan stays signed in after leaving; a guest's session ends with the tab.
+  if (account === "saved") keepSession();
   set({
     authReady: true,
     userId,
-    account: accountOf(session),
+    account,
     email: session?.user.email ?? null,
     ...(changed ? { chats: [], chatsLoaded: false } : {}),
   });
@@ -363,39 +364,26 @@ export async function cancelMatch(): Promise<void> {
 // ------------------------------------------------------------ account
 
 /**
- * Step 1 of saving: attach an email to the guest. Returns "confirmed" when the
- * email is usable at once, or "pending" when a confirmation link was sent.
+ * Save the guest by attaching their Google account: the fan stays the same
+ * person, so their chats stay. The browser leaves for Google and returns to /save.
  */
-export async function saveEmail(email: string): Promise<"confirmed" | "pending"> {
+export async function saveWithGoogle(): Promise<void> {
   const sb = await getSupabase();
-  const { data, error } = await sb.auth.updateUser(
-    { email },
-    { emailRedirectTo: `${window.location.origin}/save` },
-  );
+  const { error } = await sb.auth.linkIdentity({
+    provider: "google",
+    options: { redirectTo: `${window.location.origin}/save` },
+  });
   if (error) throw new Error("save_failed");
-  // Keep the session from now on, so the confirmation link opens the same fan.
-  keepSession();
-  return data.user.email === email && !data.user.is_anonymous ? "confirmed" : "pending";
 }
 
-/** Step 2 of saving: choose the password that opens the account on any device. */
-export async function savePassword(password: string): Promise<void> {
+/** Open a saved account with Google. The browser leaves and returns to /auth. */
+export async function signInWithGoogle(): Promise<void> {
   const sb = await getSupabase();
-  const { data, error } = await sb.auth.updateUser({ password, data: { fanly_saved: true } });
-  if (error) throw new Error("save_failed");
-  keepSession();
-  set({ account: "saved", email: data.user.email ?? state.email });
-}
-
-export async function signIn(email: string, password: string): Promise<void> {
-  const sb = await getSupabase();
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${window.location.origin}/auth` },
+  });
   if (error) throw new Error("sign_in_failed");
-  keepSession();
-  // An account that can sign in with a password is a saved one.
-  if (data.user.user_metadata["fanly_saved"] !== true) {
-    await sb.auth.updateUser({ data: { fanly_saved: true } });
-  }
 }
 
 export async function signOut(): Promise<void> {

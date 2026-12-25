@@ -34,6 +34,7 @@
 @theme inline {
   --font-sans: "Almarai", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Almarai", ui-sans-serif, system-ui, sans-serif;
+  --font-google: "Google Sans", "Almarai", ui-sans-serif, system-ui, sans-serif;
   /* Chat messages and the message box only: the device's own text face, which is what X shows
      for Arabic (its Chirp face is Latin-only and not licensed for other apps). */
   --font-chat: -apple-system, BlinkMacSystemFont, "SF Arabic", "Segoe UI", Roboto, "Noto Sans Arabic", Helvetica, Arial, sans-serif;

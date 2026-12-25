@@ -180,7 +180,7 @@ function ChatScreen() {
         </AlertDialog>
       </header>
 
-      {account === "guest" || account === "unfinished" ? (
+      {account === "guest" ? (
         <SaveNote className="mx-3 mt-3" title={t.saveFriend} text={t.guestNote} />
       ) : null}
 

@@ -66,7 +66,7 @@ function Chats() {
       <main className="flex-1 px-6 pb-36 pt-8">
         <h1 className="font-display text-[1.375rem] font-bold leading-snug">{t.chats}</h1>
 
-        {visible.length > 0 && (account === "guest" || account === "unfinished") ? (
+        {visible.length > 0 && account === "guest" ? (
           <SaveNote className="mt-5" text={t.guestNoteList} />
         ) : null}
 
