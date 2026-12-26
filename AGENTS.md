@@ -56,3 +56,4 @@ Common findings:
 - Pure business rules live in their own module under `src/lib/` with a test in `src/test/` (e.g. `selection.ts`). Why: rules stay testable without the UI.
 - UI is phone-width (`Screen` in `src/components/Screen.tsx`); colors and fonts come from tokens in `src/styles.css`.
 - Every visible string, artist names included, comes from `src/lib/i18n.ts` (`useT`), never hard-coded in a screen; layout uses logical or `rtl:`/`ltr:` classes. Why: the app runs in two languages with opposite directions.
+- Artist portraits are image files committed under `src/assets/artists/` and imported directly in `src/lib/artist-photos.ts`, not CDN asset pointers. Why: the owner lost the portraits once when they lived outside the code.
