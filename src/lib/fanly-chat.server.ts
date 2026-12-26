@@ -44,3 +44,8 @@ export async function blockPeer(userId: string, chatId: string): Promise<void> {
 export async function reportPeer(userId: string, chatId: string): Promise<void> {
   await call("fanly_report_peer", { p_uid: userId, p_chat_id: chatId });
 }
+
+/** "Still here": lets the owner's panel count who is online. Never fails a fan's request. */
+export async function touchPresence(userId: string): Promise<void> {
+  await getSupabaseAdmin().rpc("fanly_touch_presence", { p_uid: userId });
+}

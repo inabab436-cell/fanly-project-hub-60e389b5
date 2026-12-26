@@ -16,6 +16,7 @@ import {
   chatMessagesFn,
   findMatchFn,
   myChatsFn,
+  pingFn,
   reportPeerFn,
   sendMessageFn,
 } from "./fanly-chat.functions";
@@ -143,11 +144,33 @@ function applySession(session: Session | null) {
     ...(changed ? { chats: [], chatsLoaded: false } : {}),
   });
   if (!changed) return;
+  stopPings();
   void stopInbox().then(() => {
     if (!userId) return;
+    startPings();
     void loadChats().catch(() => undefined);
     void startInbox().catch(() => undefined);
   });
+}
+
+/** Tells the server this fan is still here, once a minute while the app is in front. */
+const PING_EVERY_MS = 60_000;
+let pings: ReturnType<typeof setInterval> | undefined;
+
+function ping() {
+  if (!state.userId || document.visibilityState !== "visible") return;
+  void pingFn().catch(() => undefined);
+}
+
+function startPings() {
+  stopPings();
+  ping();
+  pings = setInterval(ping, PING_EVERY_MS);
+}
+
+function stopPings() {
+  clearInterval(pings);
+  pings = undefined;
 }
 
 function subscribe(listener: () => void) {

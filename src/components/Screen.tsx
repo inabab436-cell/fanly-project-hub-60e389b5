@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import type { MouseEvent, ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Languages } from "lucide-react";
 import { setLang, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -30,11 +30,26 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
+/** Five quick taps on the logo open the owner's panel. Kept outside the component: the logo is redrawn on every screen. */
+const taps = { count: 0, at: 0 };
+const TAP_GAP_MS = 1500;
+
 export function Wordmark({ className }: { className?: string }) {
+  const navigate = useNavigate();
+  function countTap(event: MouseEvent) {
+    const now = Date.now();
+    taps.count = now - taps.at < TAP_GAP_MS ? taps.count + 1 : 1;
+    taps.at = now;
+    if (taps.count < 5) return;
+    taps.count = 0;
+    event.preventDefault();
+    void navigate({ to: "/admin" });
+  }
   return (
     <Link
       to="/"
       dir="ltr"
+      onClick={countTap}
       className={cn(
         "inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-foreground",
         className,
