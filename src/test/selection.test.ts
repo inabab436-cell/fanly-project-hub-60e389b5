@@ -1,23 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SELECTION, canStart, setFavorite, toggleExtra } from "@/lib/selection";
+import {
+  EMPTY_SELECTION,
+  canStart,
+  chosenCount,
+  clampSelection,
+  toggleArtist,
+} from "@/lib/selection";
+
+function pick(ids: string[]) {
+  return ids.reduce(toggleArtist, EMPTY_SELECTION);
+}
 
 describe("artist selection", () => {
-  it("requires a favorite artist before starting", () => {
+  it("requires one artist before starting", () => {
     expect(canStart(EMPTY_SELECTION)).toBe(false);
-    expect(canStart(setFavorite(EMPTY_SELECTION, "elissa"))).toBe(true);
+    expect(canStart(pick(["elissa"]))).toBe(true);
   });
 
-  it("allows at most 3 extra artists", () => {
-    let sel = setFavorite(EMPTY_SELECTION, "elissa");
-    for (const id of ["angham", "sherine", "nancy", "ahlam"]) sel = toggleExtra(sel, id);
-    expect(sel.extras).toEqual(["angham", "sherine", "nancy"]);
+  it("allows choosing up to 3 artists", () => {
+    const sel = pick(["elissa", "angham", "sherine", "nancy"]);
+    expect(sel).toEqual({ favorite: "elissa", extras: ["angham", "sherine"] });
+    expect(chosenCount(sel)).toBe(3);
   });
 
-  it("keeps extras optional and separate from the favorite", () => {
-    expect(toggleExtra(EMPTY_SELECTION, "angham").extras).toEqual([]);
-    let sel = toggleExtra(setFavorite(EMPTY_SELECTION, "elissa"), "elissa");
-    expect(sel.extras).toEqual([]);
-    sel = setFavorite(toggleExtra(sel, "angham"), "angham");
-    expect(sel).toEqual({ favorite: "angham", extras: [] });
+  it("drops an artist when she is tapped again", () => {
+    expect(pick(["elissa", "angham", "angham"])).toEqual({ favorite: "elissa", extras: [] });
+    expect(pick(["elissa", "angham", "elissa"])).toEqual({ favorite: "angham", extras: [] });
+    expect(pick(["elissa", "elissa"])).toEqual(EMPTY_SELECTION);
+  });
+
+  it("cuts an older saved choice down to 3 artists", () => {
+    const old = { favorite: "elissa", extras: ["angham", "sherine", "nancy"] };
+    expect(clampSelection(old).extras).toEqual(["angham", "sherine"]);
   });
 });

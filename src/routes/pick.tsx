@@ -3,9 +3,9 @@ import { Check } from "lucide-react";
 import { Monogram } from "@/components/Monogram";
 import { LangToggle, Screen, Wordmark, primaryButton } from "@/components/Screen";
 import { ARTISTS } from "@/lib/artists";
-import { chooseFavorite, toggleExtraArtist, useFanly } from "@/lib/fanly-store";
+import { toggleArtist, useFanly } from "@/lib/fanly-store";
 import { artistName, useT } from "@/lib/i18n";
-import { MAX_EXTRAS } from "@/lib/selection";
+import { MAX_ARTISTS } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/pick")({
@@ -25,7 +25,8 @@ export const Route = createFileRoute("/pick")({
 function Pick() {
   const { favorite, extras } = useFanly();
   const { lang, t } = useT();
-  const extrasFull = extras.length >= MAX_EXTRAS;
+  const count = favorite ? 1 + extras.length : 0;
+  const full = count >= MAX_ARTISTS;
 
   return (
     <Screen>
@@ -34,24 +35,24 @@ function Pick() {
         <LangToggle />
       </header>
 
-      <main className="flex-1 px-6 pb-36 pt-8">
+      <main className="flex-1 px-6 pb-44 pt-8">
         <h1 className="font-display text-[1.375rem] font-bold leading-snug">{t.pickTitle}</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">{t.pickHint}</p>
 
-        <div role="radiogroup" aria-label={t.favoriteLabel} className="mt-7 grid grid-cols-2 gap-3">
+        <div role="group" aria-label={t.favoriteLabel} className="mt-7 grid grid-cols-2 gap-3">
           {ARTISTS.map((artist) => {
-            const selected = favorite === artist.id;
+            const selected = favorite === artist.id || extras.includes(artist.id);
             return (
               <button
                 key={artist.id}
                 type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => chooseFavorite(artist.id)}
+                aria-pressed={selected}
+                disabled={!selected && full}
+                onClick={() => toggleArtist(artist.id)}
                 className={cn(
                   "relative overflow-hidden rounded-3xl border bg-card text-start outline-hidden transition focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]",
                   selected && "border-primary ring-2 ring-primary",
-                  favorite && !selected && "opacity-70",
+                  full && !selected && "opacity-45",
                 )}
               >
                 <Monogram artist={artist} className="flex aspect-square w-full rounded-none text-5xl" />
@@ -67,42 +68,23 @@ function Pick() {
             );
           })}
         </div>
-
-        {favorite ? (
-          <section className="mt-8 rounded-3xl border bg-card p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-base font-bold">{t.otherArtists}</h2>
-              <span className="text-xs text-muted-foreground">
-                {t.optionalCount(extras.length, MAX_EXTRAS)}
-              </span>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {ARTISTS.filter((a) => a.id !== favorite).map((artist) => {
-                const on = extras.includes(artist.id);
-                return (
-                  <button
-                    key={artist.id}
-                    type="button"
-                    aria-pressed={on}
-                    disabled={!on && extrasFull}
-                    onClick={() => toggleExtraArtist(artist.id)}
-                    className={cn(
-                      "inline-flex h-10 items-center gap-2 rounded-full border py-1 ps-1 pe-3.5 text-sm text-foreground/80 transition disabled:opacity-35",
-                      on && "border-primary bg-tint text-foreground",
-                    )}
-                  >
-                    <Monogram artist={artist} className="size-8 text-xs" />
-                    {artistName(artist, lang)}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
       </main>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-0 bg-linear-to-t from-background from-60% to-transparent">
         <div className="pointer-events-auto mx-auto w-full max-w-[430px] px-6 pt-8 pb-safe">
+          <p
+            aria-live="polite"
+            className="mx-auto mb-3 flex h-9 w-fit items-center gap-2 rounded-full border bg-card ps-4 pe-1.5 text-sm text-foreground/80 shadow-soft empty:invisible"
+          >
+            {favorite ? (
+              <>
+                <span>{t.pickUpTo(MAX_ARTISTS)}</span>
+                <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-medium tabular-nums text-secondary-foreground">
+                  {t.pickCount(count, MAX_ARTISTS)}
+                </span>
+              </>
+            ) : null}
+          </p>
           {favorite ? (
             <Link to="/waiting" className={primaryButton}>
               {t.findFan}

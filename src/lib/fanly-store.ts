@@ -5,11 +5,7 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session } from "@supabase/supabase-js";
 import { z } from "zod";
-import {
-  setFavorite as applyFavorite,
-  toggleExtra as applyExtra,
-  type Selection,
-} from "./selection";
+import { clampSelection, toggleArtist as applyToggle, type Selection } from "./selection";
 import {
   blockPeerFn,
   cancelMatchFn,
@@ -111,8 +107,10 @@ function start() {
   state = {
     ...state,
     ready: true,
-    favorite: typeof saved.favorite === "string" ? saved.favorite : null,
-    extras: Array.isArray(saved.extras) ? saved.extras : [],
+    ...clampSelection({
+      favorite: typeof saved.favorite === "string" ? saved.favorite : null,
+      extras: Array.isArray(saved.extras) ? saved.extras : [],
+    }),
   };
 
   getSupabase()
@@ -191,13 +189,8 @@ export function useFanly(): State {
 
 // ------------------------------------------------------------ artist choice
 
-export function chooseFavorite(id: string) {
-  set(applyFavorite(state, id));
-  saveSelection();
-}
-
-export function toggleExtraArtist(id: string) {
-  set(applyExtra(state, id));
+export function toggleArtist(id: string) {
+  set(applyToggle(state, id));
   saveSelection();
 }
 
