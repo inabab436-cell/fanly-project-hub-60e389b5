@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUp, Ban, ChevronRight, Flag } from "lucide-react";
 import { toast } from "sonner";
-import { Monogram } from "@/components/Monogram";
+import { FanBadge } from "@/components/FanBadge";
 import { Screen, iconButton, primaryButton } from "@/components/Screen";
 import { SaveNote } from "@/components/SaveNote";
 import {
@@ -103,18 +103,17 @@ function ChatScreen() {
     <Screen className="h-dvh">
       <header className="flex items-center gap-1.5 border-b border-border/60 bg-background/80 px-3 pb-3 pt-safe backdrop-blur-md">
         <Link to="/chats" aria-label={t.backToChats} className={iconButton}>
-          <ChevronRight className="size-6 ltr:rotate-180" strokeWidth={1.75} />
+          <ChevronRight className="size-5 ltr:rotate-180" strokeWidth={1.75} />
         </Link>
-        <Monogram artist={artist} className="size-10 text-base" />
-        <div className="min-w-0 flex-1 ps-1.5">
-          <p className="truncate text-[0.9375rem] font-medium leading-tight">{alias}</p>
-          <p className="truncate text-xs text-muted-foreground">{t.fanOf(name)}</p>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 ps-1.5">
+          <p className="max-w-full truncate text-[0.9375rem] font-bold leading-tight">{alias}</p>
+          <FanBadge artist={artist} />
         </div>
 
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <button type="button" aria-label={t.report} className={iconButton}>
-              <Flag className="size-[1.125rem]" strokeWidth={1.75} />
+              <Flag className="size-5" strokeWidth={1.75} />
             </button>
           </AlertDialogTrigger>
           <AlertDialogContent className="max-w-[22rem] rounded-3xl border-border bg-card">
@@ -127,9 +126,9 @@ function ChatScreen() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="h-11 rounded-full border-border bg-transparent">{t.cancel}</AlertDialogCancel>
+              <AlertDialogCancel className="h-11 rounded-2xl border-border bg-transparent">{t.cancel}</AlertDialogCancel>
               <AlertDialogAction
-                className="h-11 rounded-full"
+                className="h-11 rounded-2xl"
                 disabled={chat.reported}
                 onClick={() => {
                   reportChat(chatId).then(
@@ -147,7 +146,7 @@ function ChatScreen() {
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <button type="button" aria-label={t.block} className={iconButton}>
-              <Ban className="size-[1.125rem]" strokeWidth={1.75} />
+              <Ban className="size-5" strokeWidth={1.75} />
             </button>
           </AlertDialogTrigger>
           <AlertDialogContent className="max-w-[22rem] rounded-3xl border-border bg-card">
@@ -160,9 +159,9 @@ function ChatScreen() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="h-11 rounded-full border-border bg-transparent">{t.cancel}</AlertDialogCancel>
+              <AlertDialogCancel className="h-11 rounded-2xl border-border bg-transparent">{t.cancel}</AlertDialogCancel>
               <AlertDialogAction
-                className="h-11 rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className="h-11 rounded-2xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={() => {
                   blockChat(chatId).then(
                     () => {
@@ -186,8 +185,7 @@ function ChatScreen() {
 
       <main className="flex-1 overflow-y-auto overscroll-contain px-4 py-5">
         <div className="mb-6 flex justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-tint/60 py-1.5 ps-1.5 pe-4 text-[0.8125rem] text-foreground/85">
-            <Monogram artist={artist} className="size-6 text-xs" />
+          <span className="rounded-full bg-tint px-4 py-1.5 text-[0.8125rem] text-secondary-foreground">
             {t.bothLove(name)}
           </span>
         </div>
@@ -200,7 +198,7 @@ function ChatScreen() {
                   "max-w-[78%] whitespace-pre-wrap break-words rounded-[1.375rem] px-4 py-2.5 font-chat text-sm leading-[1.75]",
                   m.from === "me"
                     ? "rounded-br-md bg-primary text-primary-foreground"
-                    : "rounded-bl-md bg-card",
+                    : "rounded-bl-md bg-secondary text-secondary-foreground",
                 )}
               >
                 {m.text}
@@ -219,15 +217,15 @@ function ChatScreen() {
           placeholder={t.writeMessage}
           autoComplete="off"
           enterKeyHint="send"
-          className="h-12 min-w-0 flex-1 rounded-full border border-transparent bg-card px-5 font-chat text-base outline-hidden transition placeholder:text-muted-foreground focus-visible:border-ring"
+          className="h-12 min-w-0 flex-1 rounded-2xl border bg-card px-4 font-chat text-base outline-hidden transition placeholder:text-muted-foreground focus-visible:border-ring"
         />
         <button
           type="submit"
           aria-label={t.send}
           disabled={!draft.trim() || sending}
-          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition active:scale-95 disabled:opacity-30"
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition active:scale-95 disabled:opacity-40"
         >
-          <ArrowUp className="size-5" strokeWidth={2} />
+          <ArrowUp className="size-5" strokeWidth={1.75} />
         </button>
       </form>
     </Screen>

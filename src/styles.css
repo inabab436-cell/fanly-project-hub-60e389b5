@@ -42,6 +42,8 @@
   --color-tint: var(--tint);
   --color-rose: var(--rose);
   --color-gold: var(--gold);
+  --color-sky: var(--sky);
+  --color-mint: var(--mint);
   --shadow-glow: var(--shadow-glow);
   --shadow-soft: var(--shadow-soft);
   --radius-sm: calc(var(--radius) - 4px);
@@ -86,43 +88,45 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* One calm night palette for the whole app: muted, low-saturation, no second theme. */
+/* One calm light palette for the whole app: white, light blue and indigo, with a few soft accents. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --radius: 1rem;
-  --background: oklch(0.185 0.018 268);
-  --foreground: oklch(0.945 0.008 265);
-  --card: oklch(0.235 0.02 268);
-  --card-foreground: oklch(0.945 0.008 265);
+  --background: oklch(0.985 0.008 255);
+  --foreground: oklch(0.27 0.04 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.27 0.04 265);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.82 0.065 278);
-  --primary-foreground: oklch(0.2 0.03 272);
-  --secondary: oklch(0.275 0.022 268);
-  --secondary-foreground: oklch(0.945 0.008 265);
-  --muted: oklch(0.275 0.022 268);
-  --muted-foreground: oklch(0.72 0.02 268);
-  --accent: oklch(0.275 0.022 268);
-  --accent-foreground: oklch(0.945 0.008 265);
+  --primary: oklch(0.56 0.14 264);
+  --primary-foreground: oklch(0.99 0.005 255);
+  --secondary: oklch(0.955 0.02 255);
+  --secondary-foreground: oklch(0.3 0.05 265);
+  --muted: oklch(0.955 0.02 255);
+  --muted-foreground: oklch(0.52 0.03 262);
+  --accent: oklch(0.94 0.03 255);
+  --accent-foreground: oklch(0.3 0.05 265);
   /* Halo: the quiet accent line and ring. Tint: a faintly coloured surface. */
-  --halo: oklch(0.74 0.08 278);
-  --tint: oklch(0.32 0.045 278);
-  /* Rose and gold: the two warm accents that break up the violet. */
-  --rose: oklch(0.76 0.13 2);
-  --gold: oklch(0.86 0.1 82);
-  --gradient-primary: linear-gradient(120deg, oklch(0.8 0.1 290), oklch(0.78 0.12 335) 55%, oklch(0.82 0.11 30));
-  --shadow-glow: 0 16px 36px -14px oklch(0.72 0.14 320 / 65%);
-  --destructive: oklch(0.68 0.15 22);
-  --destructive-foreground: oklch(0.18 0.02 268);
-  --border: oklch(0.31 0.02 268);
-  --input: oklch(0.31 0.02 268);
-  --ring: oklch(0.74 0.08 278);
-  --shadow-soft: 0 18px 40px -22px oklch(0.1 0.03 270 / 80%);
-  --chart-1: oklch(0.82 0.065 278);
-  --chart-2: oklch(0.78 0.06 200);
-  --chart-3: oklch(0.8 0.06 150);
-  --chart-4: oklch(0.82 0.06 85);
-  --chart-5: oklch(0.78 0.07 20);
+  --halo: oklch(0.78 0.08 255);
+  --tint: oklch(0.94 0.035 258);
+  /* Soft accents that bring variety to the blue. */
+  --rose: oklch(0.68 0.12 12);
+  --gold: oklch(0.58 0.1 72);
+  --sky: oklch(0.72 0.1 228);
+  --mint: oklch(0.7 0.09 175);
+  --gradient-primary: linear-gradient(135deg, oklch(0.7 0.1 235), oklch(0.58 0.14 270));
+  --shadow-glow: 0 10px 24px -14px oklch(0.56 0.14 264 / 45%);
+  --destructive: oklch(0.6 0.19 25);
+  --destructive-foreground: oklch(0.99 0.005 255);
+  --border: oklch(0.92 0.016 258);
+  --input: oklch(0.92 0.016 258);
+  --ring: oklch(0.66 0.12 262);
+  --shadow-soft: 0 14px 32px -20px oklch(0.45 0.1 262 / 40%);
+  --chart-1: oklch(0.56 0.14 264);
+  --chart-2: oklch(0.72 0.1 228);
+  --chart-3: oklch(0.7 0.09 175);
+  --chart-4: oklch(0.58 0.1 72);
+  --chart-5: oklch(0.68 0.12 12);
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -147,18 +151,12 @@
   body {
     min-height: 100%;
     background-color: var(--color-background);
-    /* A faint light from above, the only decoration behind every screen. */
-    background-image:
-      radial-gradient(
-        110% 46% at 50% -8%,
-        color-mix(in oklab, var(--tint) 75%, transparent),
-        transparent 72%
-      ),
-      radial-gradient(
-        70% 34% at 100% 104%,
-        color-mix(in oklab, var(--rose) 16%, transparent),
-        transparent 70%
-      );
+    /* A faint blue wash from above, the only decoration behind every screen. */
+    background-image: radial-gradient(
+      120% 42% at 50% -10%,
+      color-mix(in oklab, var(--tint) 90%, transparent),
+      transparent 70%
+    );
     background-repeat: no-repeat;
     color: var(--color-foreground);
     font-family: var(--font-sans);
@@ -169,8 +167,8 @@
 
 /* Artist monogram: tint comes from the --h hue set inline per artist. */
 @utility monogram {
-  background-color: oklch(0.31 0.035 var(--h, 278));
-  color: oklch(0.86 0.05 var(--h, 278));
+  background-color: oklch(0.93 0.035 var(--h, 262));
+  color: oklch(0.45 0.08 var(--h, 262));
 }
 
 /* The brand gradient, as a fill and as coloured text. */
@@ -247,6 +245,28 @@
 
 @utility animate-dot {
   animation: dot 1.2s ease-in-out infinite;
+}
+
+/* The search screen: fans circling the artist, and a soft sweep passing over them. */
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility animate-orbit {
+  animation: orbit var(--orbit-time, 10s) linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility radar-sweep {
+  background-image: conic-gradient(
+    from 0deg,
+    transparent 0 70%,
+    color-mix(in oklab, var(--primary) 20%, transparent)
+  );
 }
 
 /* Hidden for a moment while a saved English choice is applied (see __root.tsx). */

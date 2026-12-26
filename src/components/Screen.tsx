@@ -13,17 +13,34 @@ export function Screen({ children, className }: { children: ReactNode; className
   );
 }
 
+/** The Fanly mark: a chat bubble holding a heart. Same drawing as public/favicon.svg. */
+export function Logo({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 32 32" className={cn("size-7 shrink-0", className)}>
+      <rect width="32" height="32" rx="9" className="fill-primary" />
+      <path
+        className="fill-primary-foreground"
+        d="M9 8h14a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-7l-5 4v-4H9a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z"
+      />
+      <path
+        className="fill-primary"
+        d="M16 19.8l-3.7-3.6a2.2 2.2 0 0 1 3.1-3.1l.6.6.6-.6a2.2 2.2 0 0 1 3.1 3.1z"
+      />
+    </svg>
+  );
+}
+
 export function Wordmark({ className }: { className?: string }) {
   return (
     <Link
       to="/"
       dir="ltr"
       className={cn(
-        "inline-flex items-center gap-2 font-display text-base font-bold tracking-tight text-foreground",
+        "inline-flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-foreground",
         className,
       )}
     >
-      <span aria-hidden="true" className="size-2.5 rounded-full bg-brand" />
+      <Logo />
       Fanly
     </Link>
   );
@@ -39,24 +56,24 @@ export function LangToggle({ className }: { className?: string }) {
       lang={next}
       onClick={() => setLang(next)}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-xl border bg-card/60 px-3 text-xs text-foreground/80 transition active:bg-card",
+        "inline-flex h-10 items-center gap-1.5 rounded-xl bg-secondary px-3 text-xs font-medium text-secondary-foreground transition active:bg-accent",
         className,
       )}
     >
-      <Languages aria-hidden="true" className="size-3.5 text-rose" strokeWidth={1.75} />
+      <Languages aria-hidden="true" className="size-4" strokeWidth={1.75} />
       {t.switchTo}
     </button>
   );
 }
 
-/** Main action: the one gradient pill on a screen. */
+/** Main action: one solid button per screen. */
 export const primaryButton =
-  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-base font-bold text-primary-foreground shadow-glow transition active:scale-[0.98] disabled:bg-none disabled:bg-secondary disabled:font-medium disabled:text-muted-foreground disabled:shadow-none disabled:active:scale-100";
+  "inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-base font-bold text-primary-foreground transition active:scale-[0.98] active:bg-primary/90 disabled:bg-secondary disabled:font-medium disabled:text-muted-foreground disabled:active:scale-100";
 
-/** Secondary action: a soft-cornered outlined button that stays in the background. */
+/** Secondary action: a plain outlined button. */
 export const quietButton =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-halo/40 bg-card px-7 text-sm font-medium text-foreground/90 transition active:scale-[0.98] active:bg-secondary disabled:opacity-50";
+  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border bg-card px-6 text-sm font-medium text-foreground transition active:scale-[0.98] active:bg-secondary disabled:opacity-50";
 
-/** Small tool: a rounded square holding one icon. */
+/** Small tool: a soft square holding one icon. Icons inside are size-5, stroke 1.75. */
 export const iconButton =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-xl border bg-card text-foreground/80 transition active:bg-secondary";
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-secondary-foreground transition active:bg-accent";

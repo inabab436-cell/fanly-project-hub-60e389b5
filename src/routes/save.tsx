@@ -78,7 +78,7 @@ function Save() {
             {taken ? (
               <p role="alert" className="mb-5 rounded-2xl bg-card px-5 py-4 text-sm leading-relaxed text-foreground/90">
                 {t.googleTaken}{" "}
-                <Link to="/auth" className="font-bold text-gold">
+                <Link to="/auth" className="font-bold text-primary">
                   {t.signIn}
                 </Link>
               </p>

@@ -1,11 +1,11 @@
-/** Google's own sign-in button: its logo and dark theme are fixed by Google's branding rules. */
+/** Google's own sign-in button: its logo and light theme are fixed by Google's branding rules. */
 export function GoogleButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-14 w-full items-center justify-center gap-2.5 rounded-full border border-[#8E918F] bg-[#131314] px-3 font-google text-sm leading-5 font-medium text-[#E3E3E3] transition active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100"
+      className="inline-flex h-13 w-full items-center justify-center gap-2.5 rounded-2xl border border-[#747775] bg-[#FFFFFF] px-3 font-google text-sm leading-5 font-medium text-[#1F1F1F] transition active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100"
     >
       <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="size-4.5 shrink-0">
         <path

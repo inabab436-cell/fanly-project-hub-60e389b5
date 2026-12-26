@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LogIn, LogOut } from "lucide-react";
 import { toast } from "sonner";
-import { Monogram } from "@/components/Monogram";
+import { FanBadge } from "@/components/FanBadge";
 import { LangToggle, Screen, Wordmark, iconButton, primaryButton } from "@/components/Screen";
 import { SaveNote } from "@/components/SaveNote";
 import { getArtist } from "@/lib/artists";
 import { signOut, useFanly } from "@/lib/fanly-store";
-import { artistName, fanAlias, useT } from "@/lib/i18n";
+import { fanAlias, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/chats")({
   head: () => ({
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/chats")({
 
 function Chats() {
   const { ready, authReady, account, favorite, chats, chatsLoaded } = useFanly();
-  const { lang, t } = useT();
+  const { t } = useT();
   const visible = chats.filter((c) => !c.blocked);
   const settled = ready && authReady && (account === "none" || chatsLoaded);
   const timeFormat = new Intl.DateTimeFormat(t.timeLocale, { hour: "numeric", minute: "2-digit" });
@@ -46,11 +46,11 @@ function Chats() {
                 signOut().catch(() => toast(t.actionError));
               }}
             >
-              <LogOut className="size-[1.125rem] rtl:rotate-180" strokeWidth={1.75} />
+              <LogOut className="size-5 rtl:rotate-180" strokeWidth={1.75} />
             </button>
           ) : authReady ? (
             <Link to="/auth" aria-label={t.signIn} className={iconButton}>
-              <LogIn className="size-[1.125rem] rtl:rotate-180" strokeWidth={1.75} />
+              <LogIn className="size-5 rtl:rotate-180" strokeWidth={1.75} />
             </Link>
           ) : null}
         </div>
@@ -80,22 +80,17 @@ function Chats() {
                   <Link
                     to="/chat/$chatId"
                     params={{ chatId: chat.id }}
-                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 rounded-3xl bg-card p-3.5 transition active:scale-[0.99] active:bg-secondary"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 rounded-3xl border bg-card px-4 py-3.5 transition active:scale-[0.99] active:bg-secondary"
                   >
-                    <Monogram artist={artist} className="size-12 text-lg" />
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate text-[0.9375rem] font-medium">{fanAlias(chat.alias, t)}</span>
-                        <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-[0.6875rem] text-foreground/80">
-                          {artistName(artist, lang)}
-                        </span>
-                      </span>
-                      <span className="mt-1 block truncate text-sm text-muted-foreground">
-                        {last ? (last.mine ? t.youPrefix(last.text) : last.text) : t.noMessages}
-                      </span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 text-[0.9375rem] font-bold">{fanAlias(chat.alias, t)}</span>
+                      <FanBadge artist={artist} className="min-w-0" />
                     </span>
-                    <span dir="ltr" className="self-start pe-1 pt-1.5 text-xs tabular-nums text-muted-foreground">
+                    <span dir="ltr" className="pt-0.5 text-xs tabular-nums text-muted-foreground">
                       {timeFormat.format(last?.at ?? chat.createdAt)}
+                    </span>
+                    <span className="col-span-2 block truncate text-sm text-muted-foreground">
+                      {last ? (last.mine ? t.youPrefix(last.text) : last.text) : t.noMessages}
                     </span>
                   </Link>
                 </li>

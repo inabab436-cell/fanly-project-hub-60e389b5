@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Clock } from "lucide-react";
 import { Monogram } from "@/components/Monogram";
 import { Screen, quietButton } from "@/components/Screen";
 import { getArtist } from "@/lib/artists";
@@ -20,6 +21,13 @@ export const Route = createFileRoute("/waiting")({
   component: Waiting,
 });
 
+/** The fans circling the artist: each ring has its own speed, size and colour. */
+const ORBITS = [
+  { inset: "inset-0", time: "[--orbit-time:14s]", dot: "size-4 bg-sky" },
+  { inset: "inset-9", time: "[--orbit-time:9s] [animation-direction:reverse]", dot: "size-3.5 bg-rose" },
+  { inset: "inset-[4.5rem]", time: "[--orbit-time:6.5s]", dot: "size-3 bg-mint" },
+] as const;
+
 /** How often we ask whether another fan has arrived. */
 const ASK_EVERY_MS = 2500;
 
@@ -29,7 +37,6 @@ function Waiting() {
   const navigate = useNavigate();
   const [elapsed, setElapsed] = useState(0);
   const [wide, setWide] = useState(false);
-  const [lineIndex, setLineIndex] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const done = useRef(false);
   const mounted = useRef(false);
@@ -42,7 +49,6 @@ function Waiting() {
   }, []);
 
   useEffect(() => {
-    setLineIndex(Math.floor(Math.random() * 4));
     const timer = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(timer);
   }, []);
@@ -101,69 +107,75 @@ function Waiting() {
   }
 
   return (
-      <Screen className="px-7 pt-safe pb-safe">
-        <main className="flex flex-1 flex-col items-center justify-center text-center">
-          <div className="relative flex size-64 items-center justify-center">
-            <span className="absolute inset-6 rounded-full border border-border/70" />
-            <span className="absolute inset-14 rounded-full border border-border" />
-            <span className="animate-ripple absolute inset-0 rounded-full border border-halo" />
-            <span className="animate-ripple absolute inset-0 rounded-full border border-halo [animation-delay:1.6s]" />
-            {artist ? (
-              <Monogram
-                artist={artist}
-                priority
-                className="size-28 text-4xl shadow-soft ring-4 ring-background"
-              />
-            ) : null}
-          </div>
-
-          <p
-            dir="ltr"
-            role="timer"
-            aria-label={t.waitingTime}
-            className="mt-4 font-display text-[2rem] font-light tabular-nums tracking-tight text-foreground/90"
-          >
-            {mm}:{ss}
-          </p>
-
-          <p className="mt-6 min-h-14 max-w-[18rem] text-base leading-relaxed text-foreground/85">
-            {failed ? t.matchError : lineIndex === null ? null : t.waitingLines[lineIndex]}
-          </p>
-
-          <p className="mt-3 rounded-full bg-card px-4 py-1.5 text-xs text-muted-foreground empty:hidden">
-            {wide && extraNames.length > 0
-              ? t.searchIncludes([name, ...extraNames].join(t.listSeparator))
-              : name
-                ? t.searchingAmong(name)
-                : null}
-          </p>
-        </main>
-
-        <div className="flex flex-col items-center gap-2 pb-4">
-          {extras.length > 0 ? (
-            <button
-              type="button"
-              onClick={widen}
-              disabled={wide}
-              className={quietButton}
-            >
-              {t.widen}
-            </button>
-          ) : (
-            <Link
-              to="/pick"
-              className={quietButton}
-            >
-              {t.widen}
-            </Link>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {extras.length > 0 ? t.widenWithExtras : t.widenAddExtras}
-          </p>
-          <Link to="/chats" className="mt-2 py-2 text-sm text-muted-foreground">
-            {t.cancel}
-          </Link>
+    <Screen className="px-6 pt-safe pb-safe">
+      <main className="flex flex-1 flex-col items-center justify-center text-center">
+        {/* The artist in the middle, fans circling her, a soft sweep passing over them. */}
+        <div aria-hidden="true" className="relative flex size-72 items-center justify-center">
+          <span className="absolute inset-0 rounded-full border border-primary/10" />
+          <span className="absolute inset-9 rounded-full border border-primary/15" />
+          <span className="absolute inset-[4.5rem] rounded-full bg-tint" />
+          <span className="radar-sweep animate-orbit absolute inset-0 rounded-full [--orbit-time:3.6s]" />
+          {ORBITS.map((orbit) => (
+            <span key={orbit.inset} className={`animate-orbit absolute ${orbit.inset} ${orbit.time}`}>
+              <span className={`absolute start-1/2 top-0 -translate-y-1/2 rounded-full ring-4 ring-background ${orbit.dot}`} />
+            </span>
+          ))}
+          {artist ? (
+            <Monogram
+              artist={artist}
+              priority
+              className="relative size-24 text-4xl shadow-soft ring-4 ring-card"
+            />
+          ) : null}
         </div>
-      </Screen>
+
+        <h1 className="mt-8 flex items-center gap-2 font-display text-xl font-bold">
+          {failed ? t.matchError : t.searching}
+          {failed ? null : (
+            <span aria-hidden="true" className="flex gap-1 pt-1">
+              <span className="animate-dot size-1.5 rounded-full bg-primary" />
+              <span className="animate-dot size-1.5 rounded-full bg-primary [animation-delay:0.2s]" />
+              <span className="animate-dot size-1.5 rounded-full bg-primary [animation-delay:0.4s]" />
+            </span>
+          )}
+        </h1>
+
+        <p className="mt-3 rounded-full bg-tint px-4 py-1.5 text-xs font-medium text-secondary-foreground empty:hidden">
+          {wide && extraNames.length > 0
+            ? t.searchIncludes([name, ...extraNames].join(t.listSeparator))
+            : name
+              ? t.searchingAmong(name)
+              : null}
+        </p>
+
+        <p
+          dir="ltr"
+          role="timer"
+          aria-label={t.waitingTime}
+          className="mt-5 inline-flex items-center gap-1.5 text-sm tabular-nums text-muted-foreground"
+        >
+          <Clock aria-hidden="true" className="size-4" strokeWidth={1.75} />
+          {mm}:{ss}
+        </p>
+      </main>
+
+      <div className="flex flex-col items-center gap-2 pb-4">
+        {extras.length > 0 ? (
+          <button type="button" onClick={widen} disabled={wide} className={`${quietButton} w-full`}>
+            {t.widen}
+          </button>
+        ) : (
+          <Link to="/pick" className={`${quietButton} w-full`}>
+            {t.widen}
+          </Link>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {extras.length > 0 ? t.widenWithExtras : t.widenAddExtras}
+        </p>
+        <Link to="/chats" className="mt-1 py-2 text-sm font-medium text-muted-foreground">
+          {t.cancel}
+        </Link>
+      </div>
+    </Screen>
   );
 }

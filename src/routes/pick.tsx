@@ -49,18 +49,18 @@ function Pick() {
                 aria-checked={selected}
                 onClick={() => chooseFavorite(artist.id)}
                 className={cn(
-                  "relative overflow-hidden rounded-[1.75rem] outline-hidden ring-1 ring-border transition focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]",
-                  selected && "ring-2 ring-primary",
-                  favorite && !selected && "opacity-60",
+                  "relative overflow-hidden rounded-3xl border bg-card text-start outline-hidden transition focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]",
+                  selected && "border-primary ring-2 ring-primary",
+                  favorite && !selected && "opacity-70",
                 )}
               >
                 <Monogram artist={artist} className="flex aspect-square w-full rounded-none text-5xl" />
-                <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-background/95 via-background/55 to-transparent px-3.5 pb-3 pt-12 text-start text-sm font-medium">
+                <span className="block truncate px-3.5 py-3 text-sm font-medium">
                   {artistName(artist, lang)}
                 </span>
                 {selected ? (
-                  <span className="absolute end-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Check className="size-4" strokeWidth={2.5} />
+                  <span className="absolute end-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
+                    <Check className="size-4" strokeWidth={2.25} />
                   </span>
                 ) : null}
               </button>
@@ -69,7 +69,7 @@ function Pick() {
         </div>
 
         {favorite ? (
-          <section className="mt-8 rounded-3xl bg-card p-5">
+          <section className="mt-8 rounded-3xl border bg-card p-5">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-display text-base font-bold">{t.otherArtists}</h2>
               <span className="text-xs text-muted-foreground">
